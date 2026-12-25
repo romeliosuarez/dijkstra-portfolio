@@ -87,8 +87,9 @@ Un solo componente por página: los ids llevan el prefijo `dv-`. El título de l
 
 ### Dependencias
 
-- `astro` 7.5 (probado con 7.5.0). No hay más dependencias de ejecución.
-- Iconos: el `Icon` de la web (paquete `lucide`). En el playground, `@lucide/astro` 1.95.0, solo para el sustituto.
+- `astro` 7.5 (probado con 7.5.3). No hay más dependencias de ejecución.
+- Iconos: el `Icon` de la web (paquete `lucide`). En el playground, `@lucide/astro` 1.96.0, solo para el sustituto.
+- `overrides` en `playground/package.json`: fuerza versiones corregidas de `css-select`, `css-what` y `domutils`, que llegan a través de `svgo` (dependencia de Astro). Se pueden quitar cuando `svgo` las pida por su cuenta.
 - Fuente: la de la página (`font-family: inherit`). No carga ninguna.
 - Desarrollo: `vitest` 5.1.2. El resto está en [Requisitos](#requisitos).
 
