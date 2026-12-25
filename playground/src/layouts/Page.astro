@@ -1,0 +1,50 @@
+---
+interface Props {
+    lang: string;
+    title: string;
+}
+
+const { lang, title } = Astro.props;
+---
+
+<!doctype html>
+<html lang={lang}>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="light dark" />
+        <title>{title}</title>
+        <link rel="icon" href="data:," />
+    </head>
+    <body>
+        <main>
+            <slot />
+        </main>
+    </body>
+</html>
+
+<style is:global>
+    :root {
+        color-scheme: light dark;
+    }
+
+    :root[data-theme='light'] {
+        color-scheme: light;
+    }
+
+    :root[data-theme='dark'] {
+        color-scheme: dark;
+    }
+
+    body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        background: light-dark(#e9edf1, #070f17);
+    }
+
+    main {
+        max-width: 90rem;
+        margin: 0 auto;
+        padding: 1rem;
+    }
+</style>

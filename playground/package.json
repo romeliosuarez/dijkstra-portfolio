@@ -1,0 +1,23 @@
+{
+  "name": "dijkstra-lab-playground",
+  "author": "Romelio E. Suarez Espinosa",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@lucide/astro": "^1.95.0",
+    "astro": "^7.5.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

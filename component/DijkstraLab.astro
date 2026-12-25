@@ -1,0 +1,287 @@
+---
+import Icon from './Icon.astro';
+import { SEARCH_SOURCE } from './client/search-source.js';
+import './lab.css';
+
+interface Props {
+    strings: Record<string, any>;
+    lang: string;
+    class?: string;
+}
+
+const { strings: s, lang, class: className } = Astro.props;
+const first = s.lessons[0];
+
+const KEYWORDS = new Set(['template', 'typename', 'void', 'const', 'for', 'while', 'if', 'return', 'continue', 'noexcept']);
+const TYPES = new Set(['u32', 'f64', 'Graph', 'Heap', 'Tables', 'Observer']);
+const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const highlight = (line: string) =>
+    line.replace(/([A-Za-z_][A-Za-z0-9_]*)(\s*\()?|(\d+(?:\.\d+)?)|([^A-Za-z0-9_\d]+)/g, (match, word, call, digits, other) => {
+        if (digits) return `<span class="dv-tk-number">${digits}</span>`;
+        if (other) return escape(other);
+        const suffix = call ? escape(call) : '';
+        if (KEYWORDS.has(word)) return `<span class="dv-tk-keyword">${word}</span>${suffix}`;
+        if (TYPES.has(word)) return `<span class="dv-tk-type">${word}</span>${suffix}`;
+        if (call) return `<span class="dv-tk-call">${word}</span>${suffix}`;
+        return word;
+    });
+const codeLines = SEARCH_SOURCE.map((line: string, index: number) => ({ index, source: line, html: highlight(line) || ' ' }));
+---
+
+<div class:list={['dv', className]} data-dijkstra-lab data-strings={JSON.stringify(s)} data-lang={lang} lang={lang}>
+    <p class="dv-noscript">{s.ui.noScript}</p>
+
+    <section class="dv-lesson" aria-labelledby="dv-lesson-title">
+        <nav class="dv-steps" aria-label={s.ui.lessons}>
+            <ol>
+                {
+                    s.lessons.map((lesson: { title: string }, index: number) => (
+                        <li>
+                            <button
+                                type="button"
+                                data-goto={index}
+                                aria-label={s.ui.goToLesson.replace('{number}', String(index + 1)).replace('{title}', lesson.title)}
+                                disabled={index > 0}
+                                data-state={index === 0 ? 'current' : ''}
+                            >
+                                {index + 1}
+                            </button>
+                        </li>
+                    ))
+                }
+            </ol>
+        </nav>
+
+        <p class="dv-count" id="dv-lesson-count">{s.ui.lessonOf.replace('{current}', '1').replace('{total}', String(s.lessons.length))}</p>
+        <h2 class="dv-title" id="dv-lesson-title" tabindex="-1">{first.title}</h2>
+        <div class="dv-body" id="dv-lesson-body">{first.body.map((paragraph: string) => <p>{paragraph}</p>)}</div>
+
+        <section class="dv-task" id="dv-task" aria-labelledby="dv-task-heading">
+            <h3 id="dv-task-heading">{s.ui.yourTurn}</h3>
+            <p id="dv-task-text">{first.task}</p>
+            <p class="dv-task-status" id="dv-task-status" role="status"></p>
+            <button class="dv-link" type="button" id="dv-hint-toggle" aria-expanded="false" aria-controls="dv-hint">
+                <Icon name="lightbulb" size="sm" />
+                <span id="dv-hint-toggle-label">{s.ui.showHint}</span>
+            </button>
+            <p class="dv-hint" id="dv-hint" hidden>{first.hint}</p>
+        </section>
+
+        <div class="dv-quiz" id="dv-quiz" hidden></div>
+
+        <div class="dv-success" id="dv-success" role="status" hidden>
+            <Icon name="check" size="sm" />
+            <p id="dv-success-text"></p>
+        </div>
+
+        <div class="dv-lesson-nav">
+            <button class="dv-btn dv-btn-quiet" type="button" id="dv-previous" disabled>
+                <Icon name="chevron-left" size="sm" />{s.ui.previous}
+            </button>
+            <button class="dv-btn dv-btn-primary" type="button" id="dv-next" disabled>
+                {s.ui.next}<Icon name="chevron-right" size="sm" />
+            </button>
+            <button class="dv-btn dv-btn-quiet" type="button" id="dv-restart" hidden>
+                <Icon name="rotate-ccw" size="sm" />{s.ui.restart}
+            </button>
+        </div>
+    </section>
+
+    <section class="dv-stage" id="dv-canvas-panel" data-ui aria-label={s.ui.canvasLabel}>
+        <div class="dv-toolbar">
+            <fieldset class="dv-segmented" id="dv-tools">
+                <legend class="dv-hidden">{s.ui.tools}</legend>
+                <label data-tool-option="select" title={s.ui.toolHint.select}>
+                    <input type="radio" name="dv-tool" value="select" /><span><Icon name="mouse-pointer-2" size="sm" />{s.ui.tool.select}</span>
+                </label>
+                <label data-tool-option="node" title={s.ui.toolHint.node}>
+                    <input type="radio" name="dv-tool" value="node" checked /><span><Icon name="circle-plus" size="sm" />{s.ui.tool.node}</span>
+                </label>
+                <label data-tool-option="edge" title={s.ui.toolHint.edge}>
+                    <input type="radio" name="dv-tool" value="edge" /><span><Icon name="spline" size="sm" />{s.ui.tool.edge}</span>
+                </label>
+            </fieldset>
+
+            <fieldset class="dv-segmented" data-feature="direction" hidden>
+                <legend class="dv-hidden">{s.ui.direction}</legend>
+                <label><input type="radio" name="dv-direction" value="undirected" checked /><span>{s.ui.undirected}</span></label>
+                <label><input type="radio" name="dv-direction" value="directed" /><span>{s.ui.directed}</span></label>
+            </fieldset>
+
+            <div class="dv-actions">
+                <span data-feature="history" hidden>
+                    <button class="dv-icon-btn" type="button" id="dv-undo" title={s.ui.undo} aria-label={s.ui.undo}><Icon name="undo-2" size="sm" /></button>
+                    <button class="dv-icon-btn" type="button" id="dv-redo" title={s.ui.redo} aria-label={s.ui.redo}><Icon name="redo-2" size="sm" /></button>
+                </span>
+                <button class="dv-icon-btn" type="button" id="dv-zoom-out" title={s.ui.zoomOut} aria-label={s.ui.zoomOut}><Icon name="zoom-out" size="sm" /></button>
+                <button class="dv-icon-btn" type="button" id="dv-zoom-in" title={s.ui.zoomIn} aria-label={s.ui.zoomIn}><Icon name="zoom-in" size="sm" /></button>
+                <button class="dv-icon-btn" type="button" id="dv-fit" title={s.ui.fit} aria-label={s.ui.fit}><Icon name="maximize" size="sm" /></button>
+                <span data-feature="free" hidden>
+                    <button class="dv-icon-btn" type="button" id="dv-matrix-open" title={s.ui.matrix} aria-label={s.ui.matrix}><Icon name="table-2" size="sm" /></button>
+                    <button class="dv-icon-btn" type="button" id="dv-sample" title={s.ui.sample} aria-label={s.ui.sample}><Icon name="shapes" size="sm" /></button>
+                    <button class="dv-icon-btn" type="button" id="dv-random" title={s.ui.random} aria-label={s.ui.random}><Icon name="shuffle" size="sm" /></button>
+                    <button class="dv-icon-btn dv-icon-btn-danger" type="button" id="dv-clear" title={s.ui.clear} aria-label={s.ui.clear}><Icon name="trash-2" size="sm" /></button>
+                </span>
+            </div>
+        </div>
+
+        <div class="dv-canvas" id="dv-canvas" data-tool="node">
+            <svg id="dv-graph-svg" role="group" aria-label={s.ui.canvasLabel}></svg>
+            <div class="dv-empty" id="dv-empty-state">
+                <p class="dv-empty-title">{s.ui.emptyTitle}</p>
+                <p>{s.ui.emptyText}</p>
+                <button class="dv-btn dv-btn-secondary" type="button" id="dv-empty-sample" data-feature="free" hidden>
+                    <Icon name="shapes" size="sm" />{s.ui.sample}
+                </button>
+            </div>
+            <p class="dv-canvas-hint" id="dv-canvas-hint"></p>
+            <p class="dv-summary" id="dv-summary"></p>
+            <p class="dv-engine" id="dv-engine" data-state="loading">{s.ui.loading}</p>
+
+            <div class="dv-selection" id="dv-selection-bar" role="group" aria-label={s.ui.selection} hidden>
+                <strong id="dv-selection-name"></strong>
+                <div class="dv-selection-actions" data-for="node">
+                    <span class="dv-selection-actions" id="dv-selection-route">
+                        <button class="dv-btn dv-btn-small" id="dv-set-start" type="button">{s.ui.setStart}</button>
+                        <button class="dv-btn dv-btn-small" id="dv-set-end" type="button">{s.ui.setEnd}</button>
+                    </span>
+                </div>
+                <form class="dv-selection-actions" id="dv-weight-form" data-for="edge" novalidate>
+                    <label for="dv-selection-weight">{s.ui.weight}</label>
+                    <input type="number" id="dv-selection-weight" min="0.1" step="any" inputmode="decimal" />
+                    <button class="dv-icon-btn" id="dv-reverse-edge" type="button" title={s.ui.reverse} aria-label={s.ui.reverse}><Icon name="arrow-left-right" size="sm" /></button>
+                </form>
+                <button class="dv-icon-btn dv-icon-btn-danger" id="dv-delete-selection" type="button" title={s.ui.remove} aria-label={s.ui.remove}><Icon name="trash-2" size="sm" /></button>
+            </div>
+
+            <div class="dv-notice" id="dv-notice" role="status" hidden>
+                <span id="dv-notice-text"></span>
+                <button type="button" id="dv-notice-undo">{s.ui.undoNotice}</button>
+            </div>
+        </div>
+
+        <div class="dv-tray" data-mode="guess" hidden>
+            <div class="dv-tray-main">
+                <h3>{s.guess.title}</h3>
+                <p class="dv-route-line" id="dv-guess-route"></p>
+                <p class="dv-muted" id="dv-guess-cost"></p>
+                <p class="dv-feedback" id="dv-guess-feedback" role="status"></p>
+            </div>
+            <div class="dv-tray-actions">
+                <button class="dv-btn dv-btn-primary" type="button" id="dv-guess-check"><Icon name="check" size="sm" />{s.guess.check}</button>
+                <button class="dv-btn dv-btn-secondary" type="button" id="dv-guess-back"><Icon name="undo-2" size="sm" />{s.guess.back}</button>
+                <button class="dv-btn dv-btn-quiet" type="button" id="dv-guess-reset"><Icon name="rotate-ccw" size="sm" />{s.guess.reset}</button>
+            </div>
+        </div>
+
+        <div class="dv-tray" data-mode="predict" hidden>
+            <div class="dv-tray-main">
+                <p class="dv-prompt" id="dv-predict-prompt" role="status"></p>
+                <p class="dv-feedback" id="dv-predict-feedback" role="status"></p>
+                <h3>{s.search.waiting}</h3>
+                <ol class="dv-waiting" id="dv-predict-waiting"></ol>
+            </div>
+            <div class="dv-tray-side">
+                <h3 id="dv-predict-log-title"></h3>
+                <ul class="dv-log" id="dv-predict-log"></ul>
+                <button class="dv-btn dv-btn-quiet" type="button" id="dv-predict-restart"><Icon name="rotate-ccw" size="sm" />{s.predict.restart}</button>
+            </div>
+        </div>
+
+        <div class="dv-tray dv-tray-free" data-mode="free" hidden>
+            <form class="dv-tray-main" id="dv-route-form" novalidate>
+                <h3>{s.search.title}</h3>
+                <div class="dv-route-fields">
+                    <label><span>{s.search.start}</span><select id="dv-route-start" data-node-options></select></label>
+                    <button class="dv-icon-btn" type="button" id="dv-route-swap" title={s.search.swap} aria-label={s.search.swap}><Icon name="arrow-left-right" size="sm" /></button>
+                    <label><span>{s.search.end}</span><select id="dv-route-end" data-node-options></select></label>
+                </div>
+                <p class="dv-feedback" id="dv-route-error" role="alert" data-tone="warn"></p>
+                <div class="dv-tray-actions">
+                    <button class="dv-btn dv-btn-primary" type="submit"><Icon name="route" size="sm" />{s.search.run}</button>
+                    <button class="dv-btn dv-btn-secondary" type="button" id="dv-route-step"><Icon name="play" size="sm" />{s.search.step}</button>
+                </div>
+                <p class="dv-muted" id="dv-result-empty">{s.search.empty}</p>
+                <div id="dv-result" hidden>
+                    <p class="dv-distance" id="dv-result-distance"></p>
+                    <ol class="dv-path" id="dv-result-path"></ol>
+                    <dl class="dv-metrics">
+                        <div><dt>{s.search.time}</dt><dd id="dv-result-time"></dd></div>
+                        <div><dt>{s.search.settled}</dt><dd id="dv-result-settled"></dd></div>
+                        <div><dt>{s.search.checked}</dt><dd id="dv-result-checked"></dd></div>
+                    </dl>
+                </div>
+            </form>
+            <div class="dv-tray-side">
+                <div class="dv-player" id="dv-player" hidden>
+                    <p class="dv-player-text" id="dv-player-text" aria-live="polite"></p>
+                    <div class="dv-player-controls">
+                        <button class="dv-icon-btn" type="button" id="dv-player-first" title={s.search.player.first} aria-label={s.search.player.first}><Icon name="skip-back" size="sm" /></button>
+                        <button class="dv-icon-btn" type="button" id="dv-player-previous" title={s.search.player.previous} aria-label={s.search.player.previous}><Icon name="step-back" size="sm" /></button>
+                        <button class="dv-icon-btn dv-icon-btn-primary" type="button" id="dv-player-toggle" title={s.search.player.play} aria-label={s.search.player.play}>
+                            <Icon name="play" size="sm" class="dv-icon-play" /><Icon name="pause" size="sm" class="dv-icon-pause" />
+                        </button>
+                        <button class="dv-icon-btn" type="button" id="dv-player-next" title={s.search.player.next} aria-label={s.search.player.next}><Icon name="step-forward" size="sm" /></button>
+                        <button class="dv-icon-btn" type="button" id="dv-player-last" title={s.search.player.last} aria-label={s.search.player.last}><Icon name="skip-forward" size="sm" /></button>
+                        <input type="range" id="dv-player-range" min="0" value="0" aria-label={s.search.player.step} />
+                        <output id="dv-player-count" for="dv-player-range"></output>
+                        <select id="dv-player-speed" aria-label={s.search.player.speed}>
+                            <option value="0.5">0.5×</option>
+                            <option value="1" selected>1×</option>
+                            <option value="2">2×</option>
+                            <option value="4">4×</option>
+                        </select>
+                    </div>
+                </div>
+                <h3>{s.search.waiting}</h3>
+                <ol class="dv-waiting" id="dv-search-waiting"></ol>
+                <table class="dv-distances">
+                    <caption>{s.search.distances}</caption>
+                    <thead><tr><th scope="col">{s.search.node}</th><th scope="col">{s.search.distance}</th><th scope="col">{s.search.state}</th></tr></thead>
+                    <tbody id="dv-distance-rows"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="dv-advanced-bar" data-feature="advanced" hidden>
+            <button class="dv-btn dv-btn-secondary" type="button" id="dv-advanced-toggle" aria-expanded="false" aria-controls="dv-advanced">
+                <Icon name="cpu" size="sm" /><span id="dv-advanced-toggle-label">{s.advanced.toggle}</span>
+            </button>
+        </div>
+    </section>
+
+    <section class="dv-advanced" id="dv-advanced" aria-labelledby="dv-advanced-title" hidden>
+        <h3 id="dv-advanced-title">{s.advanced.title}</h3>
+        <p class="dv-advanced-intro" id="dv-advanced-intro">{s.advanced.intro}</p>
+        <div class="dv-advanced-grid">
+            <figure class="dv-code" data-ui>
+                <figcaption>{s.advanced.codeLabel}</figcaption>
+                <pre><code>{codeLines.map(line => <button type="button" class="dv-line" data-line={line.index} data-source={line.source} set:html={line.html} />)}</code></pre>
+            </figure>
+            <div class="dv-advanced-side">
+                <h4>{s.advanced.heapTitle}</h4>
+                <ol class="dv-heap" id="dv-heap" data-ui></ol>
+                <p class="dv-muted">{s.advanced.heapNote}</p>
+                <h4>{s.advanced.practiceTitle}</h4>
+                <p class="dv-muted">{s.advanced.practiceIntro}</p>
+                <p class="dv-practice-question" id="dv-practice-question" aria-live="polite"></p>
+                <p class="dv-feedback" id="dv-practice-feedback" role="status"></p>
+                <button class="dv-btn dv-btn-secondary" type="button" id="dv-practice-next" hidden>{s.advanced.nextQuestion}</button>
+            </div>
+        </div>
+    </section>
+
+    <dialog class="dv-dialog" id="dv-matrix-dialog" aria-labelledby="dv-matrix-title" data-ui>
+        <header>
+            <h3 id="dv-matrix-title">{s.ui.matrixTitle}</h3>
+            <form method="dialog"><button class="dv-icon-btn" aria-label={s.ui.close}><Icon name="x" size="sm" /></button></form>
+        </header>
+        <div class="dv-dialog-body" id="dv-matrix-container" tabindex="0"></div>
+    </dialog>
+</div>
+
+<script>
+    import { mountLab } from './client/main.js';
+
+    document.querySelectorAll<HTMLElement>('[data-dijkstra-lab]').forEach(root => mountLab(root));
+</script>
